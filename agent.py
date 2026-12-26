@@ -166,7 +166,8 @@ def box_list_text_files(gateway):
     data = _get(f"{gateway}/2.0/folders/0/items?limit=100")
     return [e for e in data.get("entries", [])
             if e.get("type") == "file" and
-            e.get("name", "").lower().endswith((".txt", ".md"))]
+            e.get("name", "").lower().endswith((".txt", ".md")) and
+            not e.get("name", "").lower().startswith("tenggat-brief-")]
 
 
 def box_download(gateway, file_id):
@@ -183,11 +184,23 @@ def box_upload(gateway, name, content):
             f"Content-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n"
             f"Content-Type: text/markdown\r\n\r\n{content}\r\n--{boundary}--\r\n").encode()
     # Sprites gateway upload route (Box's upload host is not api.box.com).
-    req = urllib.request.Request(
-        f"{gateway}/upload/files/content", data=body, method="POST",
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read().decode())
+    def post(url):
+        req = urllib.request.Request(
+            url, data=body, method="POST",
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode())
+    try:
+        return post(f"{gateway}/upload/files/content")
+    except urllib.error.HTTPError as e:
+        if e.code != 409:  # same-name brief already in Box: upload a new version
+            raise
+        data = _get(f"{gateway}/2.0/folders/0/items?limit=100")
+        existing = next((x for x in data.get("entries", [])
+                         if x.get("name") == name), None)
+        if not existing:
+            raise
+        return post(f"{gateway}/upload/files/{existing['id']}/content")
 
 
 def sync_box():
