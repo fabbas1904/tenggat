@@ -182,8 +182,9 @@ def box_upload(gateway, name, content):
             f"{attrs}\r\n--{boundary}\r\n"
             f"Content-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n"
             f"Content-Type: text/markdown\r\n\r\n{content}\r\n--{boundary}--\r\n").encode()
+    # Sprites gateway upload route (Box's upload host is not api.box.com).
     req = urllib.request.Request(
-        f"{gateway}/2.0/files/content", data=body, method="POST",
+        f"{gateway}/upload/files/content", data=body, method="POST",
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode())
