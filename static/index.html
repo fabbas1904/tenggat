@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tenggat — deadline agent on a Sprite</title>
+<style>
+ body{font-family:system-ui,sans-serif;background:#0b1020;color:#e8ecf8;margin:0;padding:2rem}
+ .wrap{max-width:760px;margin:auto} h1{font-size:2.4rem;margin:.2em 0}
+ .sub{color:#9fb0d8} .card{background:#141b33;border:1px solid #26325c;border-radius:14px;
+ padding:1rem 1.2rem;margin:.8rem 0} .row{display:flex;justify-content:space-between;gap:1rem}
+ .pill{border-radius:99px;padding:.15em .7em;font-size:.8em;background:#26325c}
+ .overdue{background:#7a1f2b}.today,.critical{background:#8a4b12}.soon{background:#7a6a12}
+ textarea,input{width:100%;background:#0b1020;color:#e8ecf8;border:1px solid #26325c;
+ border-radius:10px;padding:.6rem;margin:.3rem 0} button{background:#4f7cff;color:#fff;
+ border:0;border-radius:10px;padding:.6rem 1.1rem;cursor:pointer}
+ small{color:#9fb0d8}
+</style></head><body><div class="wrap">
+<h1>⏰ Tenggat</h1>
+<p class="sub">A personal deadline agent that lives on a Fly.io Sprite.
+It reads briefs from <b>Box</b> through a Sprites connector — the token
+never enters the Sprite — remembers every deadline on its persistent disk,
+and uploads your morning brief back to Box.</p>
+<p id="conn"><small>checking connector…</small></p>
+<div id="items"></div>
+<div class="card"><h3>Drop a brief</h3>
+<input id="title" placeholder="Title, e.g. Transit Finance bounty">
+<textarea id="text" rows="5" placeholder="Paste brief / contract / invoice text (Indonesian or English)…"></textarea>
+<button onclick="ingest()">Track it</button>
+<button onclick="syncBox()">Sync from Box</button>
+<p><small id="msg"></small></p></div>
+</div><script>
+async function load(){
+ const b=await (await fetch('/api/brief')).json();
+ document.getElementById('items').innerHTML=b.items.map(i=>`
+  <div class="card"><div class="row"><b>${i.title}</b>
+  <span class="pill ${i.urgency}">${i.urgency}${i.days_left!=null?' · '+i.days_left+'d':''}</span></div>
+  <small>${i.deadline||'no date found'} ${i.amounts.length?'· '+i.amounts.join(', '):''}</small>
+  ${i.actions.slice(0,3).map(a=>`<div>– ${a}</div>`).join('')}</div>`).join('')
+  ||'<div class="card">Nothing tracked yet.</div>';
+ const c=await (await fetch('/api/connected')).json();
+ document.getElementById('conn').innerHTML='<small>Box connector: '+
+  (c.box_connector?'✅ live via Sprites gateway':'⏳ not attached yet')+'</small>';
+}
+async function ingest(){
+ await fetch('/api/ingest',{method:'POST',headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({title:title.value,text:text.value})}); load();
+}
+async function syncBox(){
+ const r=await (await fetch('/api/sync-box',{method:'POST',body:'{}'})).json();
+ msg.textContent=r.connected?('Synced: '+r.ingested.join(', ')):r.reason; load();
+}
+load();
+</script></body></html>
